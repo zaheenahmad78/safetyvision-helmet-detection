@@ -9,7 +9,6 @@ st.set_page_config(page_title="SafetyVision AI", page_icon="🪖", layout="wide"
 
 MODEL_PATH = "best.pt"
 
-# Class names (lowercase) that mean "no helmet". Check yours with: print(model.names)
 NO_HELMET_CLASSES = {"head", "no helmet", "no_helmet", "without helmet", "without_helmet"}
 HELMET_CLASSES = {"helmet", "hardhat", "hard hat"}
 
@@ -37,13 +36,13 @@ uploaded_file = st.file_uploader("Choose an image...", type=["jpg", "jpeg", "png
 
 if uploaded_file is not None:
     image = Image.open(uploaded_file)
-    image = ImageOps.exif_transpose(image).convert("RGB")  # fixes rotation + RGBA/PNG issues
+    image = ImageOps.exif_transpose(image).convert("RGB")
     img_array = np.array(image)
 
     with st.spinner("Detecting..."):
         results = model(img_array, conf=conf)
 
-    annotated_img = results[0].plot()  # returns BGR
+    annotated_img = results[0].plot()
 
     col1, col2 = st.columns(2)
     with col1:
