@@ -1,38 +1,76 @@
-import streamlit as st 
-import numpy as np 
-from PIL import Image 
-import os 
- 
-st.set_page_config(page_title="SafetyVision AI", page_icon="??") 
- 
-st.title("?? Real-time Construction Site Safety Monitor") 
-st.markdown("Upload an image to detect helmets and people") 
- 
-def load_model(): 
-    from ultralytics import YOLO 
-    model_path = "best.pt" 
-    if os.path.exists(model_path): 
-        return YOLO(model_path) 
-    else: 
-        st.error("Model file not found!") 
-        return None 
-model = load_model() 
-if model: 
-    st.success("? Model loaded successfully!") 
- 
-uploaded_file = st.file_uploader("Choose an image...", type=["jpg", "jpeg", "png"]) 
- 
-if uploaded_file is not None and model: 
-    image = Image.open(uploaded_file) 
-    img_array = np.array(image) 
-    results = model(img_array) 
-    annotated_img = results[0].plot() 
-    col1, col2 = st.columns(2) 
-    with col1: 
-        st.image(image, caption="Original Image") 
-    with col2: 
-        st.image(annotated_img, caption="Detection Result") 
-    boxes = results[0].boxes 
-    boxes = results[0].boxes 
-    if boxes is not None and len(boxes) 
-        st.info("No objects detected") 
+import os
+from collections import Counter
+
+import numpy as np
+import streamlit as st
+from PIL import Image, ImageOps
+
+st.set_page_config(page_title="SafetyVision AI", page_icon="🪖", layout="wide")
+
+MODEL_PATH = "best.pt"
+
+# Class names (lowercase) that mean "no helmet". Check yours with: print(model.names)
+NO_HELMET_CLASSES = {"head", "no helmet", "no_helmet", "without helmet", "without_helmet"}
+HELMET_CLASSES = {"helmet", "hardhat", "hard hat"}
+
+
+@st.cache_resource
+def load_model():
+    from ultralytics import YOLO
+
+    if not os.path.exists(MODEL_PATH):
+        return None
+    return YOLO(MODEL_PATH)
+
+
+st.title("🪖 SafetyVision AI - Construction Site Safety Monitor")
+st.markdown("Upload a construction site image to detect helmets and workers.")
+
+model = load_model()
+if model is None:
+    st.error("Model file (best.pt) not found!")
+    st.stop()
+
+conf = st.sidebar.slider("Confidence threshold", 0.05, 0.95, 0.25, 0.05)
+
+uploaded_file = st.file_uploader("Choose an image...", type=["jpg", "jpeg", "png"])
+
+if uploaded_file is not None:
+    image = Image.open(uploaded_file)
+    image = ImageOps.exif_transpose(image).convert("RGB")  # fixes rotation + RGBA/PNG issues
+    img_array = np.array(image)
+
+    with st.spinner("Detecting..."):
+        results = model(img_array, conf=conf)
+
+    annotated_img = results[0].plot()  # returns BGR
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.image(image, caption="Original Image")
+    with col2:
+        st.image(annotated_img, caption="Detection Result", channels="BGR")
+
+    boxes = results[0].boxes
+    if boxes is None or len(boxes) == 0:
+        st.info("No objects detected")
+    else:
+        names = model.names
+        counts = Counter(names[int(c)].lower() for c in boxes.cls.tolist())
+
+        helmets = sum(v for k, v in counts.items() if k in HELMET_CLASSES)
+        no_helmets = sum(v for k, v in counts.items() if k in NO_HELMET_CLASSES)
+        persons = counts.get("person", 0)
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Helmets", helmets)
+        m2.metric("Without helmet", no_helmets)
+        m3.metric("Persons", persons)
+
+        if no_helmets > 0:
+            st.warning(f"⚠️ {no_helmets} worker(s) detected without a helmet!")
+        elif helmets > 0:
+            st.success("✅ All detected workers are wearing helmets.")
+
+        with st.expander("All detections by class"):
+            st.write(dict(counts))
