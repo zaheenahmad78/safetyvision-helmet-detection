@@ -4,7 +4,6 @@ from collections import Counter
 import numpy as np
 import streamlit as st
 from PIL import Image, ImageOps
-import cv2
 
 st.set_page_config(page_title="SafetyVision AI", page_icon="🪖", layout="wide")
 
@@ -13,14 +12,12 @@ MODEL_PATH = "best.pt"
 NO_HELMET_CLASSES = {"head", "no helmet", "no_helmet", "without helmet", "without_helmet"}
 HELMET_CLASSES = {"helmet", "hardhat", "hard hat"}
 
-
 @st.cache_resource
 def load_model():
     from ultralytics import YOLO
     if not os.path.exists(MODEL_PATH):
         return None
     return YOLO(MODEL_PATH)
-
 
 st.title("🪖 SafetyVision AI - Construction Site Safety Monitor")
 st.markdown("Upload a construction site image to detect helmets and workers.")
@@ -42,16 +39,15 @@ if uploaded_file is not None:
     with st.spinner("Detecting..."):
         results = model(img_array, conf=conf)
 
-    # YOLO returns BGR, we convert to RGB for Streamlit
+    # YOLO plot() returns BGR, convert it to RGB using PIL
     annotated_img_bgr = results[0].plot()
-    annotated_img_rgb = cv2.cvtColor(annotated_img_bgr, cv2.COLOR_BGR2RGB)
+    annotated_img_rgb = Image.fromarray(annotated_img_bgr[..., ::-1]) # Magic line for color fix
 
     col1, col2 = st.columns(2)
     with col1:
         st.image(image, caption="Original Image")
     with col2:
-        # We pass the RGB image directly, so no channels="BGR" here
-        st.image(annotated_img_rgb, caption="Detection Result")
+        st.image(annotated_img_rgb, caption="Detection Result") # No channels="BGR" here
 
     boxes = results[0].boxes
     if boxes is None or len(boxes) == 0:
