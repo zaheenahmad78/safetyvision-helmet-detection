@@ -4,6 +4,7 @@ from collections import Counter
 import numpy as np
 import streamlit as st
 from PIL import Image, ImageOps
+import cv2 # Import cv2 for color conversion
 
 st.set_page_config(page_title="SafetyVision AI", page_icon="🪖", layout="wide")
 
@@ -42,13 +43,18 @@ if uploaded_file is not None:
     with st.spinner("Detecting..."):
         results = model(img_array, conf=conf)
 
-    annotated_img = results[0].plot()
+    # Get annotated image in BGR (from YOLO)
+    annotated_img_bgr = results[0].plot()
+    
+    # Convert BGR to RGB for correct colors in Streamlit
+    annotated_img_rgb = cv2.cvtColor(annotated_img_bgr, cv2.COLOR_BGR2RGB)
 
     col1, col2 = st.columns(2)
     with col1:
         st.image(image, caption="Original Image")
     with col2:
-        st.image(annotated_img, caption="Detection Result", channels="BGR")
+        # Removed channels="BGR" because we already converted to RGB
+        st.image(annotated_img_rgb, caption="Detection Result")
 
     boxes = results[0].boxes
     if boxes is None or len(boxes) == 0:
