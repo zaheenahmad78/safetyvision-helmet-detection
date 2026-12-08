@@ -4,7 +4,7 @@ from collections import Counter
 import numpy as np
 import streamlit as st
 from PIL import Image, ImageOps
-import cv2 # Import cv2 for color conversion
+import cv2
 
 st.set_page_config(page_title="SafetyVision AI", page_icon="🪖", layout="wide")
 
@@ -17,7 +17,6 @@ HELMET_CLASSES = {"helmet", "hardhat", "hard hat"}
 @st.cache_resource
 def load_model():
     from ultralytics import YOLO
-
     if not os.path.exists(MODEL_PATH):
         return None
     return YOLO(MODEL_PATH)
@@ -43,17 +42,15 @@ if uploaded_file is not None:
     with st.spinner("Detecting..."):
         results = model(img_array, conf=conf)
 
-    # Get annotated image in BGR (from YOLO)
+    # YOLO returns BGR, we convert to RGB for Streamlit
     annotated_img_bgr = results[0].plot()
-    
-    # Convert BGR to RGB for correct colors in Streamlit
     annotated_img_rgb = cv2.cvtColor(annotated_img_bgr, cv2.COLOR_BGR2RGB)
 
     col1, col2 = st.columns(2)
     with col1:
         st.image(image, caption="Original Image")
     with col2:
-        # Removed channels="BGR" because we already converted to RGB
+        # We pass the RGB image directly, so no channels="BGR" here
         st.image(annotated_img_rgb, caption="Detection Result")
 
     boxes = results[0].boxes
